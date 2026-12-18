@@ -36,3 +36,19 @@ def _isolate_runs_dir(tmp_path, monkeypatch):
     monkeypatch.setattr(
         "jiramator.run_report.RUNS_DIR", tmp_path / ".jiramator" / "runs"
     )
+
+
+# Hypothesis profiles for the property tests (tests/test_*_properties.py).
+# HYPOTHESIS_PROFILE=ci or nightly raises the example count; the
+# property-tests workflow sets them. Hypothesis is only needed by those
+# tests, so the rest of the suite runs without it.
+try:
+    from hypothesis import settings as _hypothesis_settings
+except ImportError:
+    pass
+else:
+    import os as _os
+
+    _hypothesis_settings.register_profile("ci", max_examples=200, deadline=None)
+    _hypothesis_settings.register_profile("nightly", max_examples=2000, deadline=None)
+    _hypothesis_settings.load_profile(_os.environ.get("HYPOTHESIS_PROFILE", "default"))

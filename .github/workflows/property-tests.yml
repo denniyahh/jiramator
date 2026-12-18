@@ -1,0 +1,60 @@
+name: Property tests
+
+# The property-tests check: every tests/test_*_properties.py file
+# (Hypothesis), on pushes, pull requests and a nightly run with more
+# examples. Make "property-tests" a required status check on develop
+# and main.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  schedule:
+    - cron: "53 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: property-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  property-tests:
+    name: property-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HYPOTHESIS_PROFILE: ${{ github.event_name == 'schedule' && 'nightly' || 'ci' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find property tests
+        id: find
+        run: |
+          files=$(find tests -name 'test_*_properties.py')
+          if [ -z "$files" ]; then
+            echo "::warning title=No property tests yet::Add tests/test_*_properties.py files for this project's invariants."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            printf '%s\n' "$files"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.find.outputs.found == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # hypothesis is installed here until it joins the dev extra.
+      - name: Install (editable) with dev deps
+        if: steps.find.outputs.found == 'true'
+        run: python -m pip install --upgrade pip && pip install -e ".[dev]" "hypothesis==6.177.1"
+
+      - name: Run property tests
+        if: steps.find.outputs.found == 'true'
+        run: python -m pytest -q -o python_files='test_*_properties.py'
