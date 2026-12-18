@@ -73,6 +73,10 @@ Windows against Python 3.11, 3.12, and 3.13 — see
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml). CI installs with
 `pip install -e ".[dev]"` and runs `python -m pytest -q`.
 
+A separate `property-tests` job runs the Hypothesis property tests
+(`tests/test_*_properties.py`) on every push and pull request, and nightly
+with more examples ([`.github/workflows/property-tests.yml`](.github/workflows/property-tests.yml)).
+
 ## Architecture
 
 Five-layer design with strict separation of concerns:
@@ -175,3 +179,7 @@ you'd like to contribute:
 - Follow the code conventions above so diffs stay easy to review.
 - If you touch config schema, template resolution, or Jira payload building,
   add or update tests rather than relying on manual verification alone.
+- When a change holds a rule that must always hold, such as a payload staying
+  valid for any spreadsheet row, add a property test for it in
+  `tests/test_*_properties.py` and answer the invariants question in the PR
+  template.
