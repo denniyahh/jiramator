@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: property-tests-${{ github.ref }}
+  group: property-tests-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -29,6 +29,9 @@ jobs:
       HYPOTHESIS_PROFILE: ${{ github.event_name == 'schedule' && 'nightly' || 'ci' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Scheduled runs start on the default branch (main); work lands on develop.
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
 
       - name: Find property tests
         id: find

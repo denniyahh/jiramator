@@ -39,16 +39,24 @@ def _isolate_runs_dir(tmp_path, monkeypatch):
 
 
 # Hypothesis profiles for the property tests (tests/test_*_properties.py).
-# HYPOTHESIS_PROFILE=ci or nightly raises the example count; the
-# property-tests workflow sets them. Hypothesis is only needed by those
-# tests, so the rest of the suite runs without it.
+# On CI, Hypothesis loads its built-in "ci" profile by itself (fixed seeds,
+# no deadline). HYPOTHESIS_PROFILE=nightly, set by the nightly
+# property-tests run, adds more examples and random seeds. Hypothesis is
+# only needed by those tests: without it, they are left out of the run.
 try:
     from hypothesis import settings as _hypothesis_settings
 except ImportError:
-    pass
+    # Without Hypothesis, leave the property tests out of this run instead
+    # of failing on import; the property-tests job installs it.
+    collect_ignore_glob = ["*_properties.py"]
 else:
     import os as _os
 
-    _hypothesis_settings.register_profile("ci", max_examples=200, deadline=None)
-    _hypothesis_settings.register_profile("nightly", max_examples=2000, deadline=None)
-    _hypothesis_settings.load_profile(_os.environ.get("HYPOTHESIS_PROFILE", "default"))
+    _hypothesis_settings.register_profile(
+        "nightly",
+        parent=_hypothesis_settings.get_profile("ci"),
+        max_examples=2000,
+        derandomize=False,
+    )
+    if "HYPOTHESIS_PROFILE" in _os.environ:
+        _hypothesis_settings.load_profile(_os.environ["HYPOTHESIS_PROFILE"])
